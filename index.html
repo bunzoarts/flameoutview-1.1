@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spreadsheet 3 Sheet Offline & Online</title>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+        body { margin: 0; padding: 0; background-color: #f4f6f9; color: #222; }
+
+        /* --- HALAMAN LOGIN --- */
+        #loginSection {
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; padding: 20px;
+        }
+        .login-card {
+            background: #fff; width: 100%; max-width: 360px; padding: 28px 24px;
+            border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+        }
+        .login-card h2 { margin: 0 0 6px; text-align: center; color: #1a73e8; font-size: 21px; }
+        .login-card p { margin: 0 0 22px; text-align: center; color: #666; font-size: 13px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #444; }
+        .form-group input {
+            width: 100%; padding: 11px 12px; border: 1px solid #ddd; border-radius: 8px;
+            font-size: 14px; outline: none;
+        }
+        .form-group input:focus { border-color: #1a73e8; }
+        .password-wrap { position: relative; }
+        .toggle-pass {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            background: none; border: none; color: #1a73e8; font-size: 12px;
+            font-weight: 600; cursor: pointer; padding: 0;
+        }
+        .btn-login {
+            width: 100%; padding: 12px; border: none; border-radius: 8px;
+            background: #1a73e8; color: #fff; font-size: 15px; font-weight: 700;
+            cursor: pointer; margin-top: 6px;
+        }
+        .btn-login:active { opacity: 0.9; }
+        .login-error {
+            display: none; background: #ffebee; color: #c62828; padding: 10px;
+            border-radius: 6px; font-size: 13px; text-align: center; margin-bottom: 16px;
+        }
+
+        /* --- HALAMAN UTAMA APLIKASI --- */
+        #appSection { display: none; }
+
+        /* Header Sticky */
+        header {
+            position: sticky; top: 0; z-index: 100;
+            background: #1a73e8; color: #fff;
+            padding: 12px 14px 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .header-top {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; gap: 8px;
+        }
+        .header-right { display: flex; align-items: center; gap: 6px; }
+        header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+        .badge {
+            font-size: 11px; font-weight: 600; padding: 4px 9px;
+            border-radius: 12px; background: rgba(255,255,255,0.2); white-space: nowrap;
+        }
+        .btn-logout {
+            padding: 5px 10px; border: none; border-radius: 6px;
+            background: #ef6c00; color: #fff; font-size: 11px;
+            font-weight: 700; cursor: pointer; white-space: nowrap;
+        }
+        .btn-logout:active { opacity: 0.85; }
+
+        /* Tab 3 Sheet */
+        .sheet-tabs {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+            margin-bottom: 10px;
+        }
+        .tab-btn {
+            padding: 8px 6px; border: none; border-radius: 6px;
+            background: rgba(255,255,255,0.18); color: #fff;
+            font-size: 13px; font-weight: 600; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .tab-btn.active {
+            background: #fff; color: #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+
+        /* Toolbar Pencarian & Tombol Regenerate */
+        .toolbar { display: flex; gap: 8px; }
+        .search-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+        input[type="search"] {
+            width: 100%; padding: 9px 30px 9px 12px; border: none;
+            border-radius: 6px; font-size: 14px; outline: none; background: #fff;
+        }
+        .btn-clear {
+            position: absolute; right: 8px; background: #e0e0e0; color: #333;
+            border: none; border-radius: 50%; width: 20px; height: 20px;
+            font-size: 13px; font-weight: bold; cursor: pointer; display: none;
+            line-height: 20px; text-align: center; padding: 0;
+        }
+        .btn-regenerate {
+            padding: 9px 13px; border: none; border-radius: 6px;
+            background: #ffca28; color: #1f1f1f; font-weight: 700;
+            font-size: 13px; cursor: pointer; white-space: nowrap;
+        }
+        .btn-regenerate:active { opacity: 0.85; }
+        .btn-regenerate:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Notifikasi Error / Update */
+        .alert-bar {
+            display: none; padding: 8px 14px; font-size: 12px;
+            background: #fff3e0; color: #e65100; border-bottom: 1px solid #ffe0b2;
+        }
+
+        /* Tabel Data */
+        main { padding: 10px; }
+        .table-wrap {
+            overflow-x: auto; background: #fff; border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th, td {
+            padding: 11px 10px; text-align: left; border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+        th { background: #e8f0fe; color: #1a73e8; font-weight: 600; white-space: nowrap; }
+        tbody tr:active { background-color: #f1f5f9; }
+
+        .table-footer { text-align: center; padding: 14px 10px; font-size: 13px; color: #666; }
+        #scrollSentinel { height: 2px; }
+    </style>
+</head>
+<body>
+
+<!-- ==================== BAGIAN 1: WAJIB LOGIN ==================== -->
+<section id="loginSection">
+    <div class="login-card">
+        <h2>Login Aplikasi</h2>
+        <p>Masuk untuk mengakses data spreadsheet</p>
+
+        <div id="loginError" class="login-error">Username atau password salah!</div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="Masukkan username" autocomplete="off" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-wrap">
+                    <input type="password" id="password" placeholder="Masukkan password" required>
+                    <button type="button" id="btnTogglePass" class="toggle-pass">Lihat</button>
+                </div>
+            </div>
+            <button type="submit" class="btn-login">MASUK</button>
+        </form>
+    </div>
+</section>
+
+<!-- ==================== BAGIAN 2: DATA SPREADSHEET ==================== -->
+<section id="appSection">
+    <header>
+        <div class="header-top">
+            <h1 id="appTitle">Data Spreadsheet</h1>
+            <div class="header-right">
+                <span id="statusBadge" class="badge">Memuat...</span>
+                <button id="btnLogout" type="button" class="btn-logout">Logout</button>
+            </div>
+        </div>
+
+        <!-- Navigasi 3 Sheet Berbeda -->
+        <nav class="sheet-tabs" id="sheetTabs"></nav>
+
+        <!-- Pencarian & Tombol Regenerate CSV -->
+        <div class="toolbar">
+            <div class="search-wrap">
+                <input type="search" id="searchInput" placeholder="Cari data..." autocomplete="off">
+                <button id="btnClear" type="button" class="btn-clear">×</button>
+            </div>
+            <button id="btnRegenerate" type="button" class="btn-regenerate">↻ Regenerate</button>
+        </div>
+    </header>
+
+    <div id="alertBar" class="alert-bar"></div>
+
+    <main>
+        <div class="table-wrap">
+            <table>
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+        <div id="infoMsg" class="table-footer"></div>
+        <div id="scrollSentinel"></div>
+    </main>
+</section>
+
+<script>
+    // =========================================================================
+    // 1. KONFIGURASI AKUN LOGIN (Ubah sesuai kebutuhan)
+    // =========================================================================
+    const DAFTAR_USER = [
+        { username: "admin", password: "123" },
+        { username: "user", password: "456" }
+    ];
+
+    // =========================================================================
+    // 2. KONFIGURASI LINK PUBLISH TO WEB (Spreadsheet tetap Locked/Restricted)
+    // Ganti 2PACX-1vGANTI_ID_PUBLISH dan angka gid sesuai link Publish to web Anda
+    // =========================================================================
+    const SHEETS_CONFIG = [
+        {
+            id: "sheet_1",
+            name: "Sheet 1",
+            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vGANTI_ID_PUBLISH/pub?gid=0&single=true&output=csv"
+        },
+        {
+            id: "sheet_2",
+            name: "Sheet 2",
+            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vGANTI_ID_PUBLISH/pub?gid=111111111&single=true&output=csv"
+        },
+        {
+            id: "sheet_3",
+            name: "Sheet 3",
+            url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vGANTI_ID_PUBLISH/pub?gid=222222222&single=true&output=csv"
+        }
+    ];
+
+    const DB_NAME = "SpreadsheetMultiDB";
+    const STORE_NAME = "csvSheets";
+    const BATCH_SIZE = 80;
+
+    let isAuthenticated = false;
+    let activeSheetIndex = 0;
+    let activeRequestToken = 0;
+    let allRows = [];
+    let currentRows = [];
+    let searchIndex = [];
+    let renderedCount = 0;
+    let searchTimer = null;
+
+    // --- 1. MANAJEMEN LOGIN & LOGOUT ---
+    function showApp() {
+        isAuthenticated = true;
+        document.getElementById("loginSection").style.display = "none";
+        document.getElementById("appSection").style.display = "block";
+        renderTabs();
+        resetSearchUI(SHEETS_CONFIG[activeSheetIndex].name);
+        loadActiveSheet(false);
+    }
+
+    function logoutApp() {
+        if (!confirm("Keluar dari sesi login?")) return;
+        isAuthenticated = false;
+        activeRequestToken++;
+        allRows = [];
+        currentRows = [];
+        searchIndex = [];
+        document.getElementById("tableHead").innerHTML = "";
+        document.getElementById("tableBody").innerHTML = "";
+        document.getElementById("username").value = "";
+        document.getElementById("password").value = "";
+        document.getElementById("loginError").style.display = "none";
+        document.getElementById("appSection").style.display = "none";
+        document.getElementById("loginSection").style.display = "flex";
+    }
+
+    // --- 2. PENYIMPANAN OFFLINE HTML5 (IndexedDB + Fallback localStorage) ---
+    function openDB() {
+        return new Promise((resolve, reject) => {
+            if (!window.indexedDB) return reject(new Error("IndexedDB tidak didukung"));
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = e => e.target.result.createObjectStore(STORE_NAME);
+            req.onsuccess = e => resolve(e.target.result);
+            req.onerror = e => reject(e.target.error);
+        });
+    }
+
+    async function saveSheetCache(sheetId, payload) {
+        try {
+            const db = await openDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                tx.objectStore(STORE_NAME).put(payload, sheetId);
+                tx.oncomplete = resolve;
+                tx.onerror = reject;
+            });
+        } catch {
+            try { localStorage.setItem(sheetId, JSON.stringify(payload)); } catch {}
+        }
+    }
+
+    async function deleteSheetCache(sheetId) {
+        try {
+            const db = await openDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                tx.objectStore(STORE_NAME).delete(sheetId);
+                tx.oncomplete = resolve;
+                tx.onerror = reject;
+            });
+        } catch {}
+        try { localStorage.removeItem(sheetId); } catch {}
+    }
+
+    async function loadSheetCache(sheetId) {
+        try {
+            const db = await openDB();
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readonly");
+                const req = tx.objectStore(STORE_NAME).get(sheetId);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = reject;
+            });
+        } catch {
+            const raw = localStorage.getItem(sheetId);
+            return raw ? JSON.parse(raw) : null;
+        }
+    }
+
+    // --- 3. PARSER CSV & PRE-INDEXING ---
+    function parseCSV(text) {
+        const cleanText = text.replace(/^\uFEFF/, "");
+        const rows = [];
+        let row = [], cell = "", inQuotes = false;
+
+        for (let i = 0; i < cleanText.length; i++) {
+            const c = cleanText[i], next = cleanText[i + 1];
+            if (c === '"' && inQuotes && next === '"') {
+                cell += '"'; i++;
+            } else if (c === '"') {
+                inQuotes = !inQuotes;
+            } else if (c === ',' && !inQuotes) {
+                row.push(cell.trim()); cell = "";
+            } else if ((c === '\r' || c === '\n') && !inQuotes) {
+                if (c === '\r' && next === '\n') i++;
+                row.push(cell.trim());
+                if (row.some(col => col !== "")) rows.push(row);
+                row = []; cell = "";
+            } else {
+                cell += c;
+            }
+        }
+        if (cell !== "" || row.length > 0) {
+            row.push(cell.trim());
+            rows.push(row);
+        }
+        return rows;
+    }
+
+    function buildSearchIndex(rows) {
+        searchIndex = new Array(Math.max(0, rows.length - 1));
+        for (let i = 1; i < rows.length; i++) {
+            searchIndex[i - 1] = rows[i].join(" ").toLowerCase();
+        }
+    }
+
+    // --- 4. RENDER BERTAHAP ---
+    function renderInitial(rows) {
+        const thead = document.getElementById("tableHead");
+        const tbody = document.getElementById("tableBody");
+        const infoMsg = document.getElementById("infoMsg");
+
+        thead.innerHTML = "";
+        tbody.innerHTML = "";
+        currentRows = rows;
+        renderedCount = 0;
+
+        if (!rows || rows.length <= 1) {
+            infoMsg.textContent = rows && rows.length === 1 ? "Data tidak ditemukan." : "Belum ada data.";
+            return;
+        }
+
+        const trHead = document.createElement("tr");
+        rows[0].forEach(col => {
+            const th = document.createElement("th");
+            th.textContent = col;
+            trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+
+        appendNextBatch();
+    }
+
+    function appendNextBatch() {
+        const tbody = document.getElementById("tableBody");
+        const infoMsg = document.getElementById("infoMsg");
+        const totalData = currentRows.length - 1;
+
+        if (renderedCount >= totalData) return;
+
+        const end = Math.min(totalData, renderedCount + BATCH_SIZE);
+        const fragment = document.createDocumentFragment();
+
+        for (let i = renderedCount + 1; i <= end; i++) {
+            const tr = document.createElement("tr");
+            currentRows[i].forEach(col => {
+                const td = document.createElement("td");
+                td.textContent = col;
+                tr.appendChild(td);
+            });
+            fragment.appendChild(tr);
+        }
+
+        tbody.appendChild(fragment);
+        renderedCount = end;
+
+        infoMsg.textContent = renderedCount < totalData
+            ? `Menampilkan ${renderedCount} dari ${totalData} baris (gulir ke bawah untuk muat lagi)`
+            : `Total ${totalData} baris`;
+    }
+
+    // --- 5. PENCARIAN RINGAN ---
+    function filterData() {
+        const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+        if (allRows.length <= 1 || keyword === "") {
+            renderInitial(allRows);
+            return;
+        }
+
+        const filtered = [allRows[0]];
+        for (let i = 0; i < searchIndex.length; i++) {
+            if (searchIndex[i].includes(keyword)) {
+                filtered.push(allRows[i + 1]);
+            }
+        }
+        renderInitial(filtered);
+    }
+
+    function resetSearchUI(sheetName) {
+        const input = document.getElementById("searchInput");
+        input.value = "";
+        input.placeholder = `Cari di ${sheetName}...`;
+        document.getElementById("btnClear").style.display = "none";
+    }
+
+    // --- 6. FUNGSI FETCH CSV UNTUK PUBLISH TO WEB & REGENERATE ---
+    async function fetchRemoteCSV(sheetUrl) {
+        const sep = sheetUrl.includes("?") ? "&" : "?";
+        const url = sheetUrl + sep + "nocache=" + Date.now();
+
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+
+        const csvText = await res.text();
+        if (/^<(?:!doctype|html)/i.test(csvText.trim())) {
+            throw new Error("Link Publish to web belum aktif atau salah");
+        }
+        if (!csvText.trim()) {
+            throw new Error("File CSV kosong");
+        }
+        return csvText;
+    }
+
+    async function loadActiveSheet(isRegenerate = false) {
+        if (!isAuthenticated) return;
+
+        const token = ++activeRequestToken;
+        const sheet = SHEETS_CONFIG[activeSheetIndex];
+        const btn = document.getElementById("btnRegenerate");
+        const badge = document.getElementById("statusBadge");
+        const alertBar = document.getElementById("alertBar");
+
+        alertBar.style.display = "none";
+        if (isRegenerate) {
+            btn.disabled = true;
+            btn.textContent = "Memuat...";
+        }
+
+        badge.textContent = isRegenerate ? "Regenerate CSV..." : "Sinkronisasi...";
+        badge.style.background = "rgba(255,255,255,0.2)";
+
+        // Tampilkan cache offline terlebih dahulu saat membuka tab
+        if (!isRegenerate) {
+            const cached = await loadSheetCache(sheet.id);
+            if (token !== activeRequestToken || !isAuthenticated) return;
+            if (cached && cached.csv) {
+                allRows = parseCSV(cached.csv);
+                buildSearchIndex(allRows);
+                filterData();
+                badge.textContent = `Cache • ${cached.time}`;
+            } else {
+                allRows = [];
+                searchIndex = [];
+                renderInitial([]);
+                document.getElementById("infoMsg").textContent = `Memuat ${sheet.name}...`;
+            }
+        }
+
+        // Ambil CSV terbaru dari Publish to web & ganti cache lama
+        try {
+            const freshCsv = await fetchRemoteCSV(sheet.url);
+            if (token !== activeRequestToken || !isAuthenticated) return;
+
+            const jam = new Date().toTimeString().slice(0, 8);
+
+            await deleteSheetCache(sheet.id);
+            await saveSheetCache(sheet.id, { csv: freshCsv, time: jam });
+
+            allRows = parseCSV(freshCsv);
+            buildSearchIndex(allRows);
+            filterData();
+
+            badge.textContent = isRegenerate ? `CSV Baru • ${jam}` : `Online • ${jam}`;
+            badge.style.background = "#2e7d32";
+        } catch (err) {
+            if (token !== activeRequestToken || !isAuthenticated) return;
+
+            const fallback = await loadSheetCache(sheet.id);
+            if (fallback && fallback.csv) {
+                if (allRows.length === 0) {
+                    allRows = parseCSV(fallback.csv);
+                    buildSearchIndex(allRows);
+                    filterData();
+                }
+                badge.textContent = fallback.time ? `Offline • ${fallback.time}` : "Mode Offline";
+                badge.style.background = "#d84315";
+
+                if (isRegenerate) {
+                    alertBar.textContent = `Gagal regenerate CSV baru (${err.message}). Masih memakai CSV tersimpan.`;
+                    alertBar.style.display = "block";
+                }
+            } else {
+                allRows = [];
+                searchIndex = [];
+                renderInitial([]);
+                document.getElementById("infoMsg").textContent = `Gagal memuat ${sheet.name} (${err.message}).`;
+                badge.textContent = "Offline";
+                badge.style.background = "#c62828";
+            }
+        } finally {
+            if (isRegenerate) {
+                btn.disabled = false;
+                btn.textContent = "↻ Regenerate";
+            }
+        }
+    }
+
+    // --- 7. RENDER TAB & EVENT LISTENER ---
+    function renderTabs() {
+        const nav = document.getElementById("sheetTabs");
+        nav.innerHTML = "";
+        SHEETS_CONFIG.forEach((sheet, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tab-btn" + (idx === activeSheetIndex ? " active" : "");
+            btn.textContent = sheet.name;
+            btn.addEventListener("click", () => {
+                if (idx === activeSheetIndex) return;
+                activeSheetIndex = idx;
+                renderTabs();
+                resetSearchUI(sheet.name);
+                loadActiveSheet(false);
+            });
+            nav.appendChild(btn);
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        // Event Form Login
+        const loginForm = document.getElementById("loginForm");
+        const loginError = document.getElementById("loginError");
+        const passInput = document.getElementById("password");
+        const btnTogglePass = document.getElementById("btnTogglePass");
+
+        btnTogglePass.addEventListener("click", () => {
+            if (passInput.type === "password") {
+                passInput.type = "text";
+                btnTogglePass.textContent = "Sembunyikan";
+            } else {
+                passInput.type = "password";
+                btnTogglePass.textContent = "Lihat";
+            }
+        });
+
+        loginForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const user = document.getElementById("username").value.trim();
+            const pass = passInput.value;
+
+            const valid = DAFTAR_USER.find(u => u.username === user && u.password === pass);
+            if (valid) {
+                loginError.style.display = "none";
+                showApp();
+            } else {
+                loginError.style.display = "block";
+            }
+        });
+
+        document.getElementById("btnLogout").addEventListener("click", logoutApp);
+
+        // Event Pencarian & Regenerate
+        const searchInput = document.getElementById("searchInput");
+        const btnClear = document.getElementById("btnClear");
+
+        searchInput.addEventListener("input", () => {
+            btnClear.style.display = searchInput.value.length > 0 ? "block" : "none";
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(filterData, 250);
+        });
+
+        btnClear.addEventListener("click", () => {
+            searchInput.value = "";
+            btnClear.style.display = "none";
+            filterData();
+        });
+
+        document.getElementById("btnRegenerate").addEventListener("click", () => {
+            loadActiveSheet(true);
+        });
+
+        if ("IntersectionObserver" in window) {
+            const observer = new IntersectionObserver(entries => {
+                if (entries[0].isIntersecting && isAuthenticated) appendNextBatch();
+            }, { rootMargin: "150px" });
+            observer.observe(document.getElementById("scrollSentinel"));
+        }
+    });
+</script>
+
+</body>
+</html>
